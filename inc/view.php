@@ -45,7 +45,10 @@ function page_head(string $title, ?array $u = null, string $sub = ''): void
     $css = __DIR__ . '/../assets/portal.css';
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0F1219"><title>' . esc($title) . ' · ' . $company . '</title>'
-        . '<link rel="icon" href="' . esc(url('assets/logo-icon.png')) . '">'
+        . '<link rel="icon" href="' . esc(url('favicon.ico')) . '" sizes="any">'
+        . '<link rel="icon" type="image/svg+xml" href="' . esc(url('favicon.svg')) . '">'
+        . '<link rel="icon" type="image/png" sizes="32x32" href="' . esc(url('favicon-32.png')) . '">'
+        . '<link rel="apple-touch-icon" href="' . esc(url('apple-touch-icon.png')) . '">'
         . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
         . '<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">'
         . '<link rel="stylesheet" href="' . esc(url('assets/portal.css')) . '?v=' . (is_file($css) ? filemtime($css) : 4) . '"></head>';
