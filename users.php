@@ -60,47 +60,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-page_head('Users', $me);
-echo '<h1>Users and access</h1><p class="mut">You decide who can open which app, and what an admin may do. Changes take effect the next time that person opens an app.</p>';
-if ($msg) echo '<div class="okm">' . esc($msg) . '</div>'; if ($err) echo '<div class="err">' . esc($err) . '</div>';
-if ($shown) echo '<div class="okm"><b>' . esc($shown['name']) . '</b> — username <b>' . esc($shown['username']) . '</b>, temporary password <b>' . esc($shown['pw']) . '</b><br><span class="sm">Shown only once. Send it to them privately; they must choose their own password at first sign-in.</span></div>';
+$people = rows('SELECT * FROM portal_users ORDER BY is_owner DESC, active DESC, name');
+page_head('Users and access', $me, 'You decide who can open which app, and what an admin may do. Changes take effect the next time that person opens an app');
+if ($msg) echo '<div class="msg ok">' . icon('check') . '<span>' . esc($msg) . '</span></div>';
+if ($err) echo '<div class="msg err" role="alert">' . icon('alert') . '<span>' . esc($err) . '</span></div>';
+if ($shown) echo '<div class="msg ok"><span style="display:contents">' . icon('check') . '</span><div><b>' . esc($shown['name']) . '</b> can sign in with these details. Shown only once.'
+    . '<div class="cred"><dl><dt>Username</dt><dd>' . esc($shown['username']) . '</dd></dl><code id="tpw">' . esc($shown['pw']) . '</code>'
+    . '<button type="button" class="btn sec sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById(\'tpw\').textContent);this.lastChild.textContent=\'Copied\'">' . icon('copy') . '<span>Copy</span></button></div>'
+    . '<div class="sm" style="margin-top:8px">Send it to them privately. They must choose their own password at first sign-in.</div></div></div>';
 
-echo '<details class="card"><summary><b>+ Add a person</b></summary><form method="post">' . csrf_field() . '<input type="hidden" name="act" value="add">'
-   . '<label>Full name</label><input type="text" name="name" required maxlength="120">'
-   . '<label>Username (they type this to sign in)</label><input type="text" name="username" required maxlength="40" autocapitalize="none">'
-   . '<label>Mobile (10 digits — needed for Attendance)</label><input type="tel" name="mobile" maxlength="15">'
-   . '<p><button class="btn">Add person</button></p></form></details>';
+echo '<details class="card addp"' . (($err && ($_POST['act'] ?? '') === 'add') ? ' open' : '') . '><summary>' . icon('plus') . 'Add a person' . icon('chev') . '</summary><div class="body"><form method="post">' . csrf_field() . '<input type="hidden" name="act" value="add"><div class="form2">'
+   . '<div><label for="an">Full name</label><input id="an" type="text" name="name" required maxlength="120"></div>'
+   . '<div><label for="au">Username</label><input id="au" type="text" name="username" required maxlength="40" autocapitalize="none"><div class="hint">They type this to sign in</div></div>'
+   . '<div><label for="am">Mobile</label><input id="am" type="tel" name="mobile" maxlength="15"><div class="hint">10 digits, needed for Attendance</div></div></div>'
+   . '<div style="margin-top:16px"><button class="btn">Add person</button></div></form></div></details>';
 
-foreach (rows('SELECT * FROM portal_users ORDER BY is_owner DESC, active DESC, name') as $t) {
+echo '<div class="toolbar"><span class="count">' . count($people) . ' people</span></div><div class="card people">';
+foreach ($people as $t) {
     $acc = access_for($t);
     $open = ($shown && $shown['username'] === $t['username']) || (($_POST['uid'] ?? 0) == $t['id']);
-    echo '<details class="card"' . ($open ? ' open' : '') . '><summary><b>' . esc($t['name']) . '</b> <span class="mut sm">@' . esc($t['username']) . ($t['mobile'] ? ' · ' . esc($t['mobile']) : '') . '</span> '
-       . ((int)$t['is_owner'] ? '<span class="chip ok">Owner</span>' : (!(int)$t['active'] ? '<span class="chip bad">Disabled</span>' : ''))
-       . ' <span class="mut sm">' . esc(implode(', ', array_map(fn($k) => apps()[$k]['name'], array_keys($acc))) ?: 'no apps') . '</span></summary>';
-    echo '<form method="post">' . csrf_field() . '<input type="hidden" name="act" value="save"><input type="hidden" name="uid" value="' . (int)$t['id'] . '">'
-       . '<div class="row"><div style="flex:2;min-width:180px"><label>Name</label><input type="text" name="name" value="' . esc($t['name']) . '" required></div>'
-       . '<div style="flex:1;min-width:150px"><label>Mobile</label><input type="tel" name="mobile" value="' . esc($t['mobile']) . '"></div></div>';
-    if ((int)$t['is_owner']) echo '<p class="mut sm">The owner always has every app and every permission.</p>';
+    echo '<details class="person"' . ($open ? ' open' : '') . '><summary><span class="pav">' . initials($t['name']) . '</span>'
+       . '<span class="pname"><b>' . esc($t['name']) . ((int)$t['is_owner'] ? '<span class="tag ok">Owner</span>' : (!(int)$t['active'] ? '<span class="tag bad">Disabled</span>' : '')) . '</b>'
+       . '<span class="u">@' . esc($t['username']) . ($t['mobile'] ? ' · ' . esc($t['mobile']) : '') . '</span></span><span class="acc">';
+    foreach ($acc as $k => $a) echo '<span class="a">' . icon(apps()[$k]['icon'], 14) . esc(apps()[$k]['name']) . '</span>';
+    if (!$acc) echo '<span class="none">No apps</span>';
+    echo '</span>' . icon('chev') . '</summary>';
+    echo '<div class="edit"><form method="post">' . csrf_field() . '<input type="hidden" name="act" value="save"><input type="hidden" name="uid" value="' . (int)$t['id'] . '">'
+       . '<div class="top"><div><label>Name</label><input type="text" name="name" value="' . esc($t['name']) . '" required></div>'
+       . '<div><label>Mobile</label><input type="tel" name="mobile" value="' . esc($t['mobile']) . '"></div>';
+    if (!(int)$t['is_owner']) echo '<label class="act"><input type="checkbox" name="active" value="1"' . ((int)$t['active'] ? ' checked' : '') . '> Active (can sign in)</label>';
+    echo '</div>';
+    if ((int)$t['is_owner']) echo '<p class="t3 sm" style="margin-top:16px">The owner always has every app and every permission.</p>';
     else {
-        echo '<label class="perms"><span><input type="checkbox" name="active" value="1"' . ((int)$t['active'] ? ' checked' : '') . '> Active (can sign in)</span></label>';
+        echo '<div class="appgrid">';
         foreach (apps() as $k => $app) {
             $a = $acc[$k] ?? null;
-            echo '<div class="approw"><label class="perms" style="margin:0"><span><input type="checkbox" name="app_' . $k . '" value="1"' . ($a ? ' checked' : '') . '> <b>' . esc($app['name']) . '</b></span></label>'
-               . '<div class="row" style="margin-top:6px"><select name="role_' . $k . '" style="max-width:320px">';
+            echo '<div class="ablock" data-role="' . esc($a['role'] ?? array_key_first($app['roles'])) . '"><label class="hd"><input class="on" type="checkbox" name="app_' . $k . '" value="1"' . ($a ? ' checked' : '') . '>' . icon($app['icon']) . esc($app['name']) . '</label>'
+               . '<div class="opts"><select name="role_' . $k . '" aria-label="Role in ' . esc($app['name']) . '">';
             foreach ($app['roles'] as $rk => $rl) echo '<option value="' . $rk . '"' . (($a['role'] ?? '') === $rk ? ' selected' : '') . '>' . esc($rl) . '</option>';
-            echo '</select></div>';
+            echo '</select>';
             if ($app['perms']) {
-                echo '<div class="perms sm"><span class="mut">If Admin, they may:</span>';
+                echo '<div class="perms"><span class="cap">If Admin, they may</span>';
                 foreach ($app['perms'] as $pk => $pl) echo '<label><input type="checkbox" name="perm_' . $k . '[]" value="' . $pk . '"' . (in_array($pk, $a['perms'] ?? [], true) ? ' checked' : '') . '> ' . esc($pl) . '</label>';
                 echo '</div>';
             }
-            echo '</div>';
+            echo '</div></div>';
         }
+        echo '</div>';
     }
-    echo '<p class="row"><button class="btn">Save</button></p></form>';
-    if (!(int)$t['is_owner']) echo '<form method="post" class="row" style="margin-top:6px" onsubmit="return confirm(\'Reset the password for ' . esc(addslashes($t['name'])) . '?\')">' . csrf_field()
-       . '<input type="hidden" name="uid" value="' . (int)$t['id'] . '"><button class="btn sec sm" name="act" value="reset">Reset password</button> '
-       . '<button class="btn sec sm" name="act" value="signout">Sign out everywhere</button></form>';
-    echo '</details>';
+    $rf = 'rf' . (int)$t['id'];
+    echo '<div class="efoot"><button class="btn">Save</button><span class="sp"></span>';
+    if (!(int)$t['is_owner']) echo '<button class="btn sec sm" form="' . $rf . '" name="act" value="reset">Reset password</button><button class="btn sec sm" form="' . $rf . '" name="act" value="signout">Sign out everywhere</button>';
+    echo '</div></form>';
+    if (!(int)$t['is_owner']) echo '<form method="post" id="' . $rf . '" onsubmit="return confirm(\'Reset the password for ' . esc(addslashes($t['name'])) . '?\')">' . csrf_field() . '<input type="hidden" name="uid" value="' . (int)$t['id'] . '"></form>';
+    echo '</div></details>';
 }
-page_foot();
+echo '</div>';
+?>
+<script>
+document.querySelectorAll('.ablock select').forEach(function(s){ s.addEventListener('change', function(){ s.closest('.ablock').dataset.role = s.value; }); });
+</script>
+<?php page_foot($me);

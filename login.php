@@ -24,10 +24,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 page_head('Sign in');
-echo '<div class="login"><div class="brand-badge"><img src="' . esc(url('assets/logo-icon.png')) . '" alt=""><div class="tag">Fast. Easy. Secure.</div></div><h1 style="text-align:center">Sign in</h1><p class="mut" style="text-align:center">One login for all Loan in Wallet apps.</p>';
-if ($err) echo '<div class="err">' . esc($err) . '</div>';
-echo '<form method="post" class="card" autocomplete="on">' . csrf_field()
-   . '<label for="u">Username or mobile</label><input id="u" name="username" type="text" autocomplete="username" autofocus required>'
-   . '<label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>'
-   . '<p><button class="btn" style="width:100%">Sign in</button></p></form></div>';
+$logo = esc(url('assets/logo-icon.png'));
+echo '<section class="apanel"><a class="brand" href="' . esc(url()) . '"><span class="mark"><img src="' . $logo . '" alt=""></span><span>' . esc(setting('company_name', 'Loan in Wallet')) . '</span></a>'
+   . '<div class="big-copy"><h2>One login for all Loan in Wallet apps</h2><ul class="alist">';
+foreach (apps() as $k => $a) echo '<li>' . icon($a['icon']) . '<span>' . esc($a['name']) . '</span><span class="p">' . esc($a['path']) . '</span></li>';
+echo '</ul></div></section><section class="aform"><div class="abox"><h1>Sign in</h1><p class="sub">Use your username or mobile number</p>';
+if ($err) echo '<div class="msg err" role="alert">' . icon('alert') . '<span>' . esc($err) . '</span></div>';
+echo '<form method="post" autocomplete="on">' . csrf_field()
+   . '<div class="field"><label for="u">Username or mobile</label><input id="u" name="username" type="text" autocomplete="username" autocapitalize="none" autofocus required></div>'
+   . '<div class="field"><label for="p">Password</label><div class="pw"><input id="p" name="password" type="password" autocomplete="current-password" required>'
+   . '<button type="button" id="tp" aria-label="Show password">' . icon('eye') . '</button></div></div>'
+   . '<button class="btn block">Sign in</button></form></div></section>';
+echo '<script>document.getElementById("tp").onclick=function(){var p=document.getElementById("p");p.type=p.type==="password"?"text":"password";this.setAttribute("aria-label",p.type==="password"?"Show password":"Hide password")}</script>';
 page_foot();

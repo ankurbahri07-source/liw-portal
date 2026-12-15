@@ -9,7 +9,9 @@ $base = (string)(cfg()['public_url'] ?? ((is_https() ? 'https://' : 'http://') .
 $cache = __DIR__ . '/storage/summary_cache.json';
 $cached = is_file($cache) ? (json_decode((string)file_get_contents($cache), true) ?: []) : [];
 $out = []; $mh = curl_multi_init(); $hs = [];
-foreach ($acc as $k => $_) {
+foreach ($acc as $k => $a) {
+    // company-wide numbers are for admins and the owner only; agents and employees get none
+    if (!sees_stats($u, $a)) { $out[$k] = null; continue; }
     if (!empty($cached[$k]) && time() - $cached[$k]['t'] < 60) { $out[$k] = $cached[$k]['d']; continue; }
     try { $ts = time(); $sig = summary_sig($k, $ts); } catch (Throwable $e) { $out[$k] = null; continue; }
     $ch = curl_init($base . apps()[$k]['summary'] . (str_contains(apps()[$k]['summary'], '?') ? '&' : '?') . 'ts=' . $ts . '&sig=' . $sig);

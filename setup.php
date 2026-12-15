@@ -20,14 +20,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 page_head('Setup');
-if ($done) { echo '<div class="login"><h1>Done</h1><div class="okm">Owner account created.</div><p><a class="btn" href="' . esc(url('login.php')) . '">Sign in</a></p><p class="mut sm">Now delete setup.php from the server.</p></div>'; page_foot(); exit; }
-echo '<div class="login"><h1>First-time setup</h1>';
-if ($err) echo '<div class="err">' . esc($err) . '</div>';
-echo '<form method="post" class="card">' . csrf_field()
-   . '<label>Setup key (from config.php)</label><input type="password" name="key" required>'
-   . '<label>Your name</label><input type="text" name="name" required>'
-   . '<label>Your username</label><input type="text" name="username" required autocapitalize="none">'
-   . '<label>Your mobile</label><input type="tel" name="mobile">'
-   . '<label>Password (8+ characters)</label><input type="password" name="password" autocomplete="new-password" required>'
-   . '<p><button class="btn" style="width:100%">Create owner account</button></p></form></div>';
+echo '<section class="apanel"><span class="brand"><span class="mark"><img src="' . esc(url('assets/logo-icon.png')) . '" alt=""></span><span>Loan in Wallet</span></span><div class="big-copy"><h2>First-time setup</h2></div></section><section class="aform"><div class="abox">';
+if ($done) { echo '<h1>Done</h1><p class="sub">Owner account created. Now delete setup.php from the server.</p><a class="btn block" href="' . esc(url('login.php')) . '">Sign in</a></div></section>'; page_foot(); exit; }
+echo '<h1>Create the owner</h1><p class="sub">Works only while there are no users</p>';
+if ($err) echo '<div class="msg err" role="alert">' . icon('alert') . '<span>' . esc($err) . '</span></div>';
+echo '<form method="post">' . csrf_field()
+   . '<div class="field"><label>Setup key (from config.php)</label><input type="password" name="key" required></div>'
+   . '<div class="field"><label>Your name</label><input type="text" name="name" required></div>'
+   . '<div class="field"><label>Your username</label><input type="text" name="username" required autocapitalize="none"></div>'
+   . '<div class="field"><label>Your mobile</label><input type="tel" name="mobile"></div>'
+   . '<div class="field"><label>Password (8+ characters)</label><input type="password" name="password" autocomplete="new-password" required></div>'
+   . '<button class="btn block">Create owner account</button></form></div></section>';
 page_foot();

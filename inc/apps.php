@@ -7,14 +7,14 @@ function apps(): array
     return [
         'ops' => [
             'name' => 'Collections Ops Room', 'path' => '/ops/', 'sso' => '/ops/api.php?action=sso',
-            'summary' => '/ops/api.php?action=portal_summary', 'icon' => '📞',
+            'summary' => '/ops/api.php?action=portal_summary', 'icon' => 'phone',
             'desc' => 'Cases, calls, collections and team activity',
             'roles' => ['agent' => 'Agent (own cases)', 'admin' => 'Admin (everything)'],
             'perms' => [],
         ],
         'attendance' => [
             'name' => 'Attendance', 'path' => '/attendance/', 'sso' => '/attendance/api/index.php?r=auth/sso',
-            'summary' => '/attendance/api/index.php?r=portal/summary', 'icon' => '🕘',
+            'summary' => '/attendance/api/index.php?r=portal/summary', 'icon' => 'clock',
             'desc' => 'Check-in, leave, WFH and reports',
             'roles' => ['employee' => 'Employee', 'admin' => 'Admin (with the permissions ticked)', 'super_admin' => 'Super admin (everything)'],
             'perms' => ['alerts' => 'Alerts', 'approvals' => 'Approvals', 'edit_attendance' => 'Edit or remove anyone\'s attendance', 'reports' => 'Reports',
@@ -22,7 +22,7 @@ function apps(): array
         ],
         'mailer' => [
             'name' => 'Collections Mailer', 'path' => '/mailer/', 'sso' => '/mailer/sso.php',
-            'summary' => '/mailer/api.php?action=portal_summary', 'icon' => '✉️',
+            'summary' => '/mailer/api.php?action=portal_summary', 'icon' => 'mail',
             'desc' => 'Tiered borrower emails, daily auto-run',
             'roles' => ['viewer' => 'Viewer (read only)', 'admin' => 'Admin (everything)'],
             'perms' => [],
@@ -46,3 +46,6 @@ function access_for(array $u): array
     }
     return $out;
 }
+
+/** Tile numbers are company-wide, so only the owner and admins see them. */
+function sees_stats(array $u, array $a): bool { return (int)$u['is_owner'] === 1 || in_array($a['role'] ?? '', ['admin', 'super_admin'], true); }

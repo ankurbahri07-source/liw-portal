@@ -15,12 +15,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = 'Password changed.';
     }
 }
-page_head('My account', $u);
-echo '<h1>' . esc($u['name']) . '</h1><p class="mut">Username: ' . esc($u['username']) . '</p>';
-if (!empty($_GET['first'])) echo '<div class="okm">Please set your own password to continue.</div>';
-if ($msg) echo '<div class="okm">' . esc($msg) . '</div>'; if ($err) echo '<div class="err">' . esc($err) . '</div>';
-echo '<form method="post" class="card" style="max-width:420px">' . csrf_field()
-   . '<label>Current password</label><input type="password" name="old" autocomplete="current-password" required>'
-   . '<label>New password (8+ characters)</label><input type="password" name="new" autocomplete="new-password" required>'
-   . '<p><button class="btn">Change password</button></p></form>';
-page_foot();
+page_head($u['name'], $u, 'Username <span class="mono">' . esc($u['username']) . '</span>');
+if (!empty($_GET['first'])) echo '<div class="msg info narrow">' . icon('info') . '<span>Please set your own password to continue.</span></div>';
+if ($msg) echo '<div class="msg ok narrow">' . icon('check') . '<span>' . esc($msg) . '</span></div>'; if ($err) echo '<div class="msg err narrow" role="alert">' . icon('alert') . '<span>' . esc($err) . '</span></div>';
+echo '<form method="post" class="card pad narrow">' . csrf_field()
+   . '<div class="field"><label for="o">Current password</label><input id="o" type="password" name="old" autocomplete="current-password" required></div>'
+   . '<div class="field"><label for="n">New password</label><input id="n" type="password" name="new" autocomplete="new-password" required><div class="hint">8 or more characters</div></div>'
+   . '<div style="margin-top:24px"><button class="btn">Change password</button></div></form>';
+page_foot($u);
