@@ -40,7 +40,7 @@ function match_payments(array $crm, array $app): array
 
 function compare_ops(array $crm, array $cases): array
 {
-    $r = ['missing' => [], 'close' => [], 'reopen' => [], 'status_other' => [], 'due' => [], 'date' => [], 'crm_only' => [], 'app_only' => [], 'unknown' => [], 'matched' => 0, 'same' => 0];
+    $r = ['missing' => [], 'close' => [], 'reopen' => [], 'status_other' => [], 'due' => [], 'date' => [], 'crm_only' => [], 'app_only' => [], 'unknown' => [], 'totals' => [], 'matched' => 0, 'same' => 0];
     $seen = [];
     foreach ($cases as $c) {
         $k = crm_key($c['loan_no']); $who = [$c['loan_no'] ?: '(no loan no.)', $c['name']];
@@ -56,6 +56,15 @@ function compare_ops(array $crm, array $cases): array
         $r['matched'] += $m;
         foreach ($crmOnly as $p) { $r['crm_only'][] = array_merge($who, [(float)$p['amount'], $p['date'] ?: '—']); $clean = false; }
         foreach ($appOnly as $p) { $r['app_only'][] = array_merge($who, [(float)$p['amount'], $p['date']]); $clean = false; }
+        if ($crmOnly || $appOnly) {
+            // CRM wins on payments: this is how the loan's paid total would change.
+            $list = fn($ps) => implode(', ', array_map(fn($p) => number_format((float)$p['amount'], 0) . ' (' . substr((string)($p['date'] ?? '—'), 5, 5) . ')', $ps)) ?: '—';
+            $ok = array_values(array_filter($l['payments'] ?? [], fn($p) => !empty($p['approved'])));
+            $no = array_values(array_filter($l['payments'] ?? [], fn($p) => empty($p['approved'])));
+            $app = $c['payments'] ?? [];
+            $h = (float)array_sum(array_column($app, 'amount')); $t = (float)array_sum(array_column($ok, 'amount'));
+            $r['totals'][] = array_merge($who, [$c['status'], (string)$l['case_status'], $h, $t, $t - $h, $list($app), $list($ok), $list($no)]);
+        }
         if ($clean) $r['same']++;
     }
     foreach ($crm as $k => $l) if (!isset($seen[$k]) && crm_state((string)$l['case_status']) === 'open') $r['missing'][] = [$l['loan_no'], $l['name'], (string)$l['due_date']];

@@ -81,6 +81,7 @@ if ($ops) {
     $section('Closed differently', $ops['status_other'], [...$n, 'Here', 'CRM']);
     $section('Due amount differs', $ops['due'], [...$n, 'Here', 'CRM']);
     $section('Due date differs', $ops['date'], [...$n, 'Here', 'CRM']);
+    $section('Paid total per loan, where payments differ (CRM total would be used)', $ops['totals'], [...$n, 'Here', 'CRM', 'Paid here', 'Paid CRM', 'Change', 'Payments here', 'Approved in CRM', 'Not approved in CRM']);
     $section('Payments in CRM, not here', $ops['crm_only'], [...$n, 'Amount', 'Date']);
     $section('Payments here, not approved in CRM', $ops['app_only'], [...$n, 'Amount', 'Date']);
     $section('Here but not found in CRM', $ops['unknown'], [...$n, 'Status']);
