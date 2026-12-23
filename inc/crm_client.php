@@ -21,6 +21,8 @@ class CrmClient
         $raw = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         if ($raw === false) throw new RuntimeException('CRM not reachable: ' . curl_error($ch));
+        $to = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+        if ($code >= 300 && $code < 400) throw new RuntimeException("CRM server redirected the request (HTTP $code) to " . ($to !== '' ? strtok($to, '?') : 'an unnamed address'));
         $j = json_decode($raw, true);
         if (!is_array($j) || !isset($j['iv'], $j['tag'], $j['data'])) throw new RuntimeException("CRM refused the request (HTTP $code)");
         $tag = base64_decode($j['tag'], true);
