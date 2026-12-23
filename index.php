@@ -4,6 +4,7 @@ $u = need_login();
 $acc = access_for($u);
 $roleLabel = fn(string $r) => ucfirst(str_replace('_', ' ', $r));
 page_head('Apps', $u, array_filter($acc, fn($a) => sees_stats($u, $a)) ? 'Numbers on the tiles are for today and refresh every minute' : 'Choose an app to open');
+if ((int)$u['is_owner']) { require __DIR__ . '/inc/crm_sync.php'; if ($w = crm_warning()) echo '<div class="msg err" role="alert">' . icon('alert') . '<span>' . esc($w) . ' <a href="' . esc(url('crm-sync.php')) . '">Open CRM sync</a></span></div>'; }
 if (!$acc) echo '<div class="card empty">You do not have access to any app yet. Ask Ankur to give you access.</div>';
 echo '<div class="grid">';
 foreach ($acc as $k => $a) {

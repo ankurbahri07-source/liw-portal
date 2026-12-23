@@ -23,6 +23,7 @@ function icon(string $name, int $size = 16): string
         'user' => '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
         'copy' => '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
         'eye' => '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+        'sync' => '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
         'info' => '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
     ];
     return '<svg class="ic" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$name] ?? '') . '</svg>';
@@ -57,7 +58,7 @@ function page_head(string $title, ?array $u = null, string $sub = ''): void
     $cur = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
     $owner = (int)$u['is_owner'];
     $items = [['index.php', 'Apps', 'grid']];
-    if ($owner) { $items[] = ['upload.php', 'Upload CRM file', 'upload']; $items[] = ['users.php', 'Users', 'users']; $items[] = ['audit.php', 'Activity log', 'activity']; }
+    if ($owner) { $items[] = ['crm-sync.php', 'CRM sync', 'sync']; $items[] = ['upload.php', 'Upload CRM file', 'upload']; $items[] = ['users.php', 'Users', 'users']; $items[] = ['audit.php', 'Activity log', 'activity']; }
     $logo = '<a class="brand" href="' . esc(url()) . '"><span class="mark"><img src="' . esc(url('assets/logo-icon.png')) . '" alt=""></span><span>' . $company . '</span></a>';
     $signout = '<form method="post" action="' . esc(url('logout.php')) . '" class="inl">' . csrf_field() . '<button class="iconbtn" title="Sign out" aria-label="Sign out">' . icon('logout') . '</button></form>';
 

@@ -20,7 +20,8 @@ function call(string $url, $post, array $headers): array {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     $f = $_FILES['file'] ?? null;
-    if (strlen($secret) < 32) $err = 'sync_secret is not set in the portal config.php yet.';
+    if (setting('crm_sync') === '1') $err = 'CRM sync is on, so files are not needed. Switch it off on the CRM sync page before uploading one.';
+    elseif (strlen($secret) < 32) $err = 'sync_secret is not set in the portal config.php yet.';
     elseif (!$f || $f['error'] !== UPLOAD_ERR_OK) $err = 'Choose an .xls or .xlsx file first.';
     elseif (!in_array(strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)), ['xls', 'xlsx'], true)) $err = 'Only .xls or .xlsx files are accepted.';
     else {

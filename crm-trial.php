@@ -1,51 +1,17 @@
 <?php
 // Owner only. Reads the CRM, Ops Room and Mailer and lists the differences. Changes nothing.
 require __DIR__ . '/inc/boot.php';
-require __DIR__ . '/inc/crm_client.php';
-require __DIR__ . '/inc/crm_compare.php';
+require __DIR__ . '/inc/crm_sync.php';
 $u = need_owner();
-$c = cfg();
-$secret = (string)($c['sync_secret'] ?? '');
-$base = (string)($c['public_url'] ?? 'https://loaninwallet.in');
-$ops = $mail = null; $err = []; $loans = []; $openCount = 0; $notDue = 0;
-
-function app_export(string $url, string $secret, string $what): array
-{
-    $body = json_encode(['what' => 'export']); $ts = time();
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 6,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Sync-Ts: ' . $ts, 'X-Sync-Sig: ' . hash_hmac('sha256', $ts . '.' . hash('sha256', $body), $secret)]]);
-    $raw = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-    $j = json_decode((string)$raw, true);
-    if ($code !== 200 || !isset($j['rows'])) throw new RuntimeException("$what did not send its list (code $code)");
-    return $j['rows'];
-}
-
+$ops = $mail = null; $err = []; $openCount = 0; $notDue = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
     set_time_limit(180);
     try {
-        if (strlen($secret) < 32) throw new RuntimeException('sync_secret is not set in the portal config.php');
-        $crm = new CrmClient((string)($c['crm_url'] ?? ''), (string)($c['crm_sign_key'] ?? ''), (string)($c['crm_data_key'] ?? ''));
-        $after = 0;
-        for ($i = 0; $i < 60; $i++) {
-            $d = $crm->call(['action' => 'loans', 'after' => $after, 'limit' => 200]);
-            foreach ($d['loans'] as $l) $loans[] = $l;
-            if (empty($d['next'])) break;
-            $after = (int)$d['next'];
-        }
-        if (!empty($d['next'])) throw new RuntimeException('Too many loans to read in one run');
         $opsRows = $mailRows = null;
-        try { $opsRows = app_export($base . '/ops/api.php?action=sync_export', $secret, 'Ops Room'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
-        try { $mailRows = app_export($base . '/mailer/api.php?action=sync_export', $secret, 'Mailer'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
-        // Loans the apps know that were not in the CRM's list (older closed ones): ask for them by number.
-        $index = crm_index($loans); $ask = [];
-        foreach (array_merge($opsRows ?? [], $mailRows ?? []) as $r) {
-            $n = trim((string)$r['loan_no']);
-            if ($n !== '' && strlen($n) <= 60 && !isset($index[crm_key($n)])) $ask[crm_key($n)] = $n;
-        }
-        foreach (array_chunk(array_values($ask), 200) as $chunk) foreach ($crm->call(['action' => 'loans', 'loan_nos' => $chunk])['loans'] as $l) $loans[] = $l;
-        $index = crm_index($loans);
+        try { $opsRows = app_rows('ops'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
+        try { $mailRows = app_rows('mailer'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
+        $index = crm_read(crm_client(), $opsRows ?? [], $mailRows ?? []);
         foreach ($index as $l) if (crm_state((string)$l['case_status']) === 'open') { $openCount++; if ($l['due_date'] && $l['due_date'] > date('Y-m-d')) $notDue++; }
         if ($opsRows !== null) $ops = compare_ops($index, $opsRows);
         if ($mailRows !== null) $mail = compare_mailer($index, $mailRows);
