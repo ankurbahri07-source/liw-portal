@@ -11,6 +11,10 @@ return [
   // One secret per app, 40+ random characters each. The SAME value goes in that app's config.php as 'sso_secret'.
   // Shared by the portal, Mailer and Ops Room for the single upload and paid/part-payment sync (40+ random chars).
   'sync_secret' => 'PUT_40+_RANDOM_CHARS_FOR_SYNC',
+  // Read-only CRM link (crm-test.php). The two keys must match settings.php on the CRM server.
+  'crm_url'      => 'https://www.loaninwallet.com/liw-sync/api.php',
+  'crm_sign_key' => 'PUT_64_HEX_SIGN_KEY',
+  'crm_data_key' => 'PUT_64_HEX_DATA_KEY',
   'sso_secrets' => [
     'ops'        => 'PUT_40+_RANDOM_CHARS_FOR_OPS',
     'attendance' => 'PUT_40+_RANDOM_CHARS_FOR_ATTENDANCE',
