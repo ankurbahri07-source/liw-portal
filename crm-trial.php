@@ -11,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $opsRows = $mailRows = null;
         try { $opsRows = app_rows('ops'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
         try { $mailRows = app_rows('mailer'); } catch (Throwable $e) { $err[] = $e->getMessage(); }
-        $index = crm_read(crm_client(), $opsRows ?? [], $mailRows ?? []);
+        $index = crm_read(crm_client(), array_merge($opsRows ?? [], $mailRows ?? []));
         foreach ($index as $l) if (crm_state((string)$l['case_status']) === 'open') { $openCount++; if ($l['due_date'] && $l['due_date'] > date('Y-m-d')) $notDue++; }
         if ($opsRows !== null) $ops = compare_ops($index, $opsRows);
         if ($mailRows !== null) $mail = compare_mailer($index, $mailRows);

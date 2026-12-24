@@ -8,6 +8,8 @@ const CRM_MAX_CLOSE = 20;      // more than this many closings in one run stops 
 const CRM_MAX_REOPEN = 20;
 const CRM_MIN_SHARE = 0.8;     // open loans or collected money falling below this share stops it
 const CRM_STALE_MIN = 120;     // no good run for this long: warn
+const CRM_HISTORY_DAYS = 400;  // once a day: how far back closed and settled loans are read (the CRM link allows 400)
+const CRM_RECENT_DAYS = 90;
 
 /** A stop that needs the owner: nothing was changed. */
 class CrmBrake extends RuntimeException {}
@@ -43,24 +45,31 @@ function app_rows(string $app): array
 }
 function crm_client(): CrmClient { $c = cfg(); return new CrmClient((string)($c['crm_url'] ?? ''), (string)($c['crm_sign_key'] ?? ''), (string)($c['crm_data_key'] ?? '')); }
 
-/** Every open and recently closed loan, plus any loan the apps know that is not in that list. Keyed by loan number. */
-function crm_read(CrmClient $crm, array ...$appRows): array
+/** Every open and recently closed loan, plus any of $appRows not in that list. Keyed by loan number. */
+function crm_read(CrmClient $crm, array $appRows, int $closedDays = CRM_RECENT_DAYS): array
 {
     $loans = []; $after = 0;
-    for ($i = 0; $i < 60; $i++) {
-        $d = $crm->call(['action' => 'loans', 'after' => $after, 'limit' => 200]);
+    for ($i = 0; $i < 200; $i++) {
+        $d = $crm->call(['action' => 'loans', 'after' => $after, 'limit' => 200, 'closed_days' => $closedDays]);
         foreach ($d['loans'] as $l) $loans[] = $l;
         if (empty($d['next'])) break;
         $after = (int)$d['next'];
     }
     if (!empty($d['next'])) throw new RuntimeException('Too many loans to read in one run');
     $index = crm_index($loans); $ask = [];
-    foreach (array_merge(...$appRows) as $r) {
+    foreach ($appRows as $r) {
         $n = trim((string)$r['loan_no']);
         if ($n !== '' && strlen($n) <= 60 && !isset($index[crm_key($n)])) $ask[crm_key($n)] = $n;
     }
     foreach (array_chunk(array_values($ask), 200) as $chunk) foreach ($crm->call(['action' => 'loans', 'loan_nos' => $chunk])['loans'] as $l) $index[crm_key($l['loan_no'])] = $l;
     return $index;
+}
+
+/** Closed or settled, money received, due in the last 12 calendar months: belongs in Ops Room for the collection %. */
+function crm_is_history(array $l): bool
+{
+    static $from = null; $from ??= date('Y-m-01', strtotime('first day of -11 months'));
+    return in_array(crm_state((string)$l['case_status']), ['paid', 'settled'], true) && (string)($l['due_date'] ?? '') >= $from && (float)($l['collected'] ?? 0) > 0;
 }
 
 /** Reasons this CRM read must not be applied without the owner's say-so. */
@@ -86,24 +95,30 @@ function crm_sync_run(string $how, bool $force = false, bool $first = false): ar
     $dir = __DIR__ . '/../storage'; if (!is_dir($dir)) @mkdir($dir, 0700, true);
     $lock = fopen($dir . '/crm_sync.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) return ['ok' => false, 'busy' => true, 'detail' => ['error' => 'Another run is still going']];
-    set_time_limit(600); ignore_user_abort(true);
+    set_time_limit(1800); ignore_user_abort(true); ini_set('memory_limit', '1024M');
     $run = date('ymd-His') . '-' . bin2hex(random_bytes(3));
     $id = insert('portal_crm_runs', ['run_id' => $run, 'how' => $how, 'started_at' => now_str()]);
     $open = 0; $out = ['ops' => [], 'mailer' => [], 'errors' => []]; $ok = false;
     try {
         $ops = app_rows('ops'); $mail = app_rows('mailer');
-        $index = crm_read(crm_client(), $ops, $mail);
+        // The first run of each day reads a year back; the rest only look up loans still open here.
+        $full = $first || setting('crm_full_day') !== date('Y-m-d');
+        $ask = array_merge($ops, $mail);
+        if (!$full) $ask = array_values(array_filter($ask, fn($r) => mailer_state((string)$r['status']) === 'open'));
+        $index = crm_read(crm_client(), $ask, $full ? CRM_HISTORY_DAYS : CRM_RECENT_DAYS);
         $isOpen = fn($l) => crm_state((string)$l['case_status']) === 'open';
         $open = count(array_filter($index, $isOpen));
         if ($open === 0) throw new CrmBrake('The CRM shows no open loans');
         if (!$force && ($why = crm_brakes($index, $ops, $mail, $open, (int)setting('crm_last_open', '0')))) throw new CrmBrake(implode('. ', $why));
         foreach (['ops' => $ops, 'mailer' => $mail] as $app => $rows) {
             $known = []; foreach ($rows as $r) $known[crm_key($r['loan_no'])] = true;
-            $send = array_values(array_filter($index, fn($l) => $isOpen($l) || isset($known[crm_key($l['loan_no'])])));
+            $send = array_values(array_filter($index, fn($l) => $isOpen($l) || isset($known[crm_key($l['loan_no'])]) || ($app === 'ops' && crm_is_history($l))));
             // each app gets only what it uses
             $drop = array_flip($app === 'ops' ? ['pan'] : ['references', 'alt_numbers', 'payments']);
             foreach (array_chunk($send, 50) as $chunk) {
-                $j = app_call($app, 'crm_apply', ['what' => 'crm_apply', 'run' => $run, 'first' => $first, 'loans' => array_map(fn($l) => array_diff_key($l, $drop), $chunk)]);
+                // finished loans get no new numbers (nobody calls them); Ops Room keeps what it already has
+                $trim = fn($l) => array_diff_key($l, $drop + ($isOpen($l) ? [] : ['references' => 1, 'alt_numbers' => 1]));
+                $j = app_call($app, 'crm_apply', ['what' => 'crm_apply', 'run' => $run, 'first' => $first, 'loans' => array_map($trim, $chunk)]);
                 if (empty($j['ok'])) throw new RuntimeException(($app === 'ops' ? 'Ops Room: ' : 'Mailer: ') . ($j['error'] ?? 'refused the data'));
                 foreach ((array)$j['counts'] as $k => $n) $out[$app][$k] = ($out[$app][$k] ?? 0) + (int)$n;
                 foreach ((array)$j['errors'] as $e) $out['errors'][] = ($app === 'ops' ? 'Ops Room ' : 'Mailer ') . $e;
@@ -112,8 +127,10 @@ function crm_sync_run(string $how, bool $force = false, bool $first = false): ar
         $ok = !$out['errors'];
         set_setting('crm_last_open', (string)$open);
         set_setting('crm_brake', '');
+        if ($full) set_setting('crm_full_day', date('Y-m-d'));
     } catch (CrmBrake $e) {
         $out['brake'] = $e->getMessage(); set_setting('crm_brake', $e->getMessage());
+        set_setting('crm_full_day', date('Y-m-d'));   // do not repeat the long read every 15 minutes while stopped
     } catch (Throwable $e) { $out['error'] = $e->getMessage(); }
     q('UPDATE portal_crm_runs SET finished_at=?, ok=?, open_count=?, detail=? WHERE id=?', [now_str(), $ok ? 1 : 0, $open, json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), $id]);
     if ($ok) set_setting('crm_last_good', now_str());
@@ -150,7 +167,7 @@ function crm_words(array $d): string
 {
     if (isset($d['brake'])) return 'Stopped: ' . $d['brake'];
     if (isset($d['error'])) return 'Failed: ' . $d['error'];
-    $w = ['added' => 'added', 'closed' => 'closed', 'reopened' => 'reopened', 'relabelled' => 'paid/settled corrected', 'pay_added' => 'with new payments', 'pay_fixed' => 'with payments corrected', 'pay_replaced' => 'with payments no longer counted', 'part_payment' => 'to part payment', 'details' => 'with details updated'];
+    $w = ['added' => 'added', 'history' => 'closed/settled loans added', 'closed' => 'closed', 'reopened' => 'reopened', 'relabelled' => 'paid/settled corrected', 'pay_added' => 'with new payments', 'pay_fixed' => 'with payments corrected', 'pay_replaced' => 'with payments no longer counted', 'part_payment' => 'to part payment', 'details' => 'with details updated'];
     $o = [];
     foreach (['ops' => 'Ops Room', 'mailer' => 'Mailer'] as $a => $n) {
         $p = []; foreach ($w as $k => $t) if (!empty($d[$a][$k])) $p[] = $d[$a][$k] . ' ' . $t;
